@@ -21,7 +21,7 @@ Use null when unreadable. Never guess."""
 def extract(files):
     from google import genai
     from google.genai import types
-    client = genai.Client(vertexai=True, project=os.environ["GCP_PROJECT"], location="asia-south1")
+   client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
     parts = [types.Part.from_bytes(data=d, mime_type=m) for d, m in files]
     r = client.models.generate_content(model=os.environ["MODEL"], contents=parts + [PROMPT],
         config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0))
