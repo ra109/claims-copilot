@@ -1,1 +1,101 @@
-{"members": {}, "plans": {}}
+{
+ "members": {},
+ "plans": {
+  "family": {
+   "specific_conditions": [
+    "cataract",
+    "inguinal_hernia",
+    "knee_replacement",
+    "hysterectomy",
+    "kidney_stones"
+   ],
+   "non_payable": [
+    "admission kit",
+    "toiletr",
+    "attendant",
+    "documentation",
+    "glove",
+    "telephone",
+    "cosmetic"
+   ],
+   "cite": {
+    "initial": "3.1",
+    "specific": "3.2",
+    "room": "4.1",
+    "proportion": "4.2",
+    "sub_limit": "4.3",
+    "non_payable": "5.1",
+    "copay": "6.1 / M7"
+   },
+   "room_cap": 6000,
+   "icu_cap": 12000,
+   "cataract_limit": 35000,
+   "copay_pct": 0,
+   "copay_from_age": 0
+  },
+  "senior": {
+   "specific_conditions": [
+    "cataract",
+    "inguinal_hernia",
+    "knee_replacement",
+    "hysterectomy",
+    "kidney_stones"
+   ],
+   "non_payable": [
+    "admission kit",
+    "toiletr",
+    "attendant",
+    "documentation",
+    "glove",
+    "telephone",
+    "cosmetic"
+   ],
+   "cite": {
+    "initial": "3.1",
+    "specific": "3.2",
+    "room": "4.1",
+    "proportion": "4.2",
+    "sub_limit": "4.3",
+    "non_payable": "5.1",
+    "copay": "6.1 / M7"
+   },
+   "room_cap": 5000,
+   "icu_cap": 10000,
+   "cataract_limit": 30000,
+   "copay_pct": 20,
+   "copay_from_age": 0
+  },
+  "smart": {
+   "specific_conditions": [
+    "cataract",
+    "inguinal_hernia",
+    "knee_replacement",
+    "hysterectomy",
+    "kidney_stones"
+   ],
+   "non_payable": [
+    "admission kit",
+    "toiletr",
+    "attendant",
+    "documentation",
+    "glove",
+    "telephone",
+    "cosmetic"
+   ],
+   "cite": {
+    "initial": "3.1",
+    "specific": "3.2",
+    "room": "4.1",
+    "proportion": "4.2",
+    "sub_limit": "4.3",
+    "non_payable": "5.1",
+    "copay": "6.1 / M7"
+   },
+   "room_pct": 1,
+   "icu_pct": 2,
+   "cataract_limit": 40000,
+   "copay_pct": 10,
+   "copay_from_age": 61
+  }
+ }
+}
