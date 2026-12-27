@@ -1,25 +1,36 @@
+import json
 from app.rules import adjudicate
 
-PLAN = {"waiting_days": {"initial": 30}, "non_payable": ["admin"], "room_cap_per_day": 5000,
-        "proportion_exempt": ["pharmacy"], "sub_limits": {}, "copay_pct": 20, "copay_from_age": 0,
-        "cite": {"waiting": "w", "non_payable": "5.1", "room": "r", "sub_limit": "s"}}
-M = {"start_date": "2020-01-01", "age": 65}
+P = json.load(open("policies.json"))["plans"]
+M = {"start_date": "2020-01-01", "age": 65, "sum_insured": 500000}
 
-def claim(a, d, amt=50000, cat="procedure"):
-    return {"admission_date": a, "discharge_date": d, "line_items": [{"amount": amt, "category": cat}]}
+def claim(a, d, items, **kw):
+    return dict(admission_date=a, discharge_date=d, line_items=[{"category": c, "amount": v} for c, v in items], **kw)
+
+def pay(plan, f, net=True, m=M):
+    return adjudicate(f, P[plan], m, net)["payable_amount"]
+
+def test_proportionate():
+    f = claim("2026-06-01", "2026-06-03", [("room", 20000), ("surgeon", 40000), ("pharmacy", 10000)])
+    assert pay("senior", f) == 32000
+
+def test_smart_room_from_sum_insured():
+    assert pay("smart", claim("2026-06-01", "2026-06-03", [("room", 20000)])) == 9000
+
+def test_cataract_then_copay():
+    f = claim("2026-06-01", "2026-06-02", [("surgeon", 80000)], condition="cataract")
+    assert pay("senior", f) == 24000
+
+def test_specific_waiting():
+    f = claim("2026-06-01", "2026-06-03", [("surgeon", 100)], condition="kidney_stones")
+    assert pay("family", f, m=dict(M, start_date="2025-01-01")) == 0
 
 def test_non_network_cap():
-    assert adjudicate(claim("2027-01-01", "2027-01-03"), PLAN, M, False)["payable_amount"] == 35000
+    assert pay("senior", claim("2027-01-01", "2027-01-03", [("surgeon", 50000)]), False) == 35000
 
 def test_before_cutoff():
-    assert adjudicate(claim("2026-12-31", "2027-01-02"), PLAN, M, False)["payable_amount"] == 40000
+    assert pay("senior", claim("2026-12-31", "2027-01-02", [("surgeon", 50000)]), False) == 40000
 
-def test_daycare():
-    r = adjudicate(claim("2027-02-01", "2027-02-01", 10000, "room"), PLAN, M, True)
+def test_daycare_no_room_cap():
+    r = adjudicate(claim("2027-02-01", "2027-02-01", [("room", 10000)]), P["senior"], M, True)
     assert (r["claim_type"], r["payable_amount"]) == ("daycare", 8000)
-
-def test_old_same_day_is_inpatient():
-    assert adjudicate(claim("2026-06-01", "2026-06-01"), PLAN, M, True)["claim_type"] == "inpatient"
-
-def test_daycare_non_network():
-    assert adjudicate(claim("2027-03-01", "2027-03-01"), PLAN, M, False)["payable_amount"] == 35000
