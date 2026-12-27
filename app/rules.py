@@ -17,33 +17,51 @@ def adjudicate(f, plan, member, network):
         return {"claim_type": kind, "decision": decision, "payable_amount": round(amount, 2), "lines": lines}
     if not plan or not member or not lines:
         return done("query", 0)
-    wait = plan["waiting_days"].get((f.get("condition") or "").lower(), plan["waiting_days"]["initial"])
-    if not f.get("accident") and (adm - date.fromisoformat(member["start_date"])).days < wait:
+    cond = f.get("condition") or "other"
+    start, c = date.fromisoformat(member["start_date"]), plan["cite"]
+    why = None
+    if cond in plan["specific_conditions"] and (adm.year - start.year) * 12 + adm.month - start.month - (adm.day < start.day) < 24:
+        why = f"24-month waiting period [{c['specific']}]"
+    elif not f.get("accident") and (adm - start).days < 30:
+        why = f"30-day initial waiting period [{c['initial']}]"
+    if why:
         for x in lines:
-            x["payable"] = 0
-            x["reasons"].append(f"Waiting period {wait} days [{plan['cite']['waiting']}]")
+            x["payable"], x["reasons"] = 0, [why]
         return done("reject", 0)
     for x in lines:
-        if x.get("category") in plan["non_payable"]:
+        if any(w in (x.get("desc") or "").lower() for w in plan["non_payable"]):
             x["payable"] = 0
-            x["reasons"].append(f"Non-payable [{plan['cite']['non_payable']}]")
-    rooms = [x for x in lines if x.get("category") == "room"]
-    cap = plan["room_cap_per_day"]
-    if kind == "inpatient" and cap and rooms:
-        billed = sum(x["amount"] for x in rooms)
-        allowed = cap * max((dis - adm).days, 1)
-        if billed > allowed:
-            ratio = allowed / billed
-            for x in lines:
-                if x["payable"] and x.get("category") not in plan["proportion_exempt"]:
-                    x["payable"] *= ratio
-                    x["reasons"].append(f"Room rent proportion {ratio:.2f} [{plan['cite']['room']}]")
+            x["reasons"].append(f"Non-payable [{c['non_payable']}]")
+    ratios = {}
+    if kind == "inpatient":
+        for kindname in ("room", "icu"):
+            rows = [x for x in lines if x.get("category") == kindname and x["payable"]]
+            if not rows:
+                continue
+            cap = plan.get(kindname + "_cap")
+            if not cap:
+                if not member.get("sum_insured"):
+                    return done("query", 0)
+                cap = member["sum_insured"] * plan[kindname + "_pct"] / 100
+            billed_rent = sum(x["amount"] for x in rows)
+            allowed = cap * sum(x.get("days") or max((dis - adm).days, 1) for x in rows)
+            if billed_rent > allowed:
+                ratios[kindname] = allowed / billed_rent
+                for x in rows:
+                    x["payable"] *= ratios[kindname]
+                    x["reasons"].append(f"Room rent limit {cap:.0f}/day [{c['room']}]")
+    ratio = ratios.get("room") or ratios.get("icu")
+    if ratio:
+        for x in lines:
+            if x["payable"] and x.get("category") in ("nursing", "doctor", "surgeon", "anaesthetist", "ot"):
+                x["payable"] *= ratio
+                x["reasons"].append(f"Proportionate deduction {ratio:.2f} [{c['proportion']}]")
     total = sum(x["payable"] for x in lines)
-    limit = plan["sub_limits"].get((f.get("condition") or "").lower())
+    limit = plan["cataract_limit"] * (f.get("eyes") or 1) if cond == "cataract" else None
     if limit and total > limit:
         for x in lines:
             x["payable"] *= limit / total
-            x["reasons"].append(f"Sub-limit {limit} [{plan['cite']['sub_limit']}]")
+            x["reasons"].append(f"Cataract sub-limit {limit} [{c['sub_limit']}]")
         total = limit
     pct = plan["copay_pct"] if member["age"] >= plan["copay_from_age"] else 0
     if adm >= CUTOFF and not network:
@@ -51,7 +69,7 @@ def adjudicate(f, plan, member, network):
     for x in lines:
         x["payable"] = round(x["payable"] * (1 - pct / 100), 2)
         if pct:
-            x["reasons"].append(f"Co-pay {pct}%")
+            x["reasons"].append(f"Co-pay {pct}% [{c['copay']}]")
         x["reasons"] = x["reasons"] or ["Payable in full"]
     total = total * (1 - pct / 100)
     billed = sum(x["amount"] for x in lines)
