@@ -73,4 +73,5 @@ def adjudicate(f, plan, member, network):
         x["reasons"] = x["reasons"] or ["Payable in full"]
     total = total * (1 - pct / 100)
     billed = sum(x["amount"] for x in lines)
-    return done("reject" if total <= 0 else "approve" if total >= billed - 1 else "partial", total)
+    minor = all(x["payable"] == x["amount"] or x["reasons"][0].startswith("Non-payable") for x in lines) and total >= 0.95 * billed
+    return done("reject" if total <= 0 else "approve" if minor else "partial", total)

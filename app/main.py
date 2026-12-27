@@ -5,6 +5,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 from .rules import adjudicate
+from . import core
 
 app = FastAPI(title="Claims Copilot")
 pool = ThreadPoolExecutor(max_workers=1)
@@ -59,7 +60,11 @@ def process(job, req):
                 files.append((r.content, mime))
             f = extract(files)
             flags = fraud(req.claim_id, f, [hashlib.sha256(d).hexdigest() for d, _ in files])
-            member = CFG["members"].get(req.policy_number)
+            try:
+                member = core.policy(req.policy_number)
+            except Exception as e:
+                print("policy lookup failed", repr(e))
+                member = None
             plan = CFG["plans"].get(member["plan"]) if member else None
             try:
                 out = adjudicate(f, plan, member, req.network)
@@ -67,6 +72,10 @@ def process(job, req):
                 out = {"claim_type": "inpatient", "decision": "query", "payable_amount": 0, "lines": []}
             if flags:
                 out["decision"] = "query"
+            try:
+                print("reconciled", core.submit(req.claim_id, out["decision"], out["payable_amount"], ", ".join(flags) or "auto"))
+            except Exception as e:
+                print("core submit failed", repr(e))
             fields = {k: f.get(k) for k in ["patient_name", "admission_date", "discharge_date", "diagnosis", "total_billed"]}
             JOBS[job] = {"status": "ready", "result": {**out, "fields": fields, "fraud_flags": flags}}
             return
